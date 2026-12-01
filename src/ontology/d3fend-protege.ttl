@@ -4890,6 +4890,18 @@ Day, O., & Khoshgoftaar, T.M. (2017). A survey on heterogeneous transfer learnin
     :definition "Asymmetric keys are public and private keys, paired such that asymmetric (public-key) cryptography algorithms can be implemented using them. Public-key cryptography, or asymmetric cryptography, is any cryptographic system that uses pairs of keys: public keys that may be disseminated widely paired with private keys which are known only to the owner. There are two functions that can be achieved: using a public key to authenticate that a message originated with a holder of the paired private key; or encrypting a message with a public key to ensure that only the holder of the paired private key can decrypt it." ;
     rdfs:seeAlso <http://dbpedia.org/resource/Public-key_cryptography> .
 
+:AsymmetricKeyPairGenerationFunction a owl:Class ;
+    rdfs:label "Asymmetric Key Pair Generation Function" ;
+    rdfs:subClassOf :CryptographicFunction,
+        [ a owl:Restriction ;
+            owl:onProperty :produces ;
+            owl:someValuesFrom :PrivateKey ],
+        [ a owl:Restriction ;
+            owl:onProperty :produces ;
+            owl:someValuesFrom :PublicKey ] ;
+    rdfs:comment "This includes randomized key pair generation and deterministic key pair derivation from supplied keying material." ;
+    :definition "A subroutine that generates a private key and its corresponding public key for use with an asymmetric cryptographic algorithm." .
+
 :ATLASAIAttackStagingTechnique a owl:Class ;
     rdfs:label "AI Attack Staging Technique - ATLAS" ;
     skos:prefLabel "AI Attack Staging Technique" ;
@@ -7530,11 +7542,34 @@ Credential Scrubbing involves identifying and eliminating hard-coded credentials
         <https://www.w3.org/TR/webauthn-2/> ;
     :synonym "Phishing Resistant Authentication" .
 
+:CryptographicFunction a owl:Class ;
+    rdfs:label "Cryptographic Function" ;
+    rdfs:subClassOf :Subroutine ;
+    :definition "A subroutine whose specified purpose is to perform a cryptographic operation or manage cryptographic key material." .
+
+:CryptographicHashFunction a owl:Class ;
+    rdfs:label "Cryptographic Hash Function" ;
+    rdfs:subClassOf :CryptographicFunction ;
+    :definition "A subroutine that computes a digest of input data using a cryptographic hash algorithm." .
+
 :CryptographicKey a owl:Class ;
     rdfs:label "Cryptographic Key" ;
     rdfs:subClassOf :DigitalInformation ;
     rdfs:isDefinedBy <http://dbpedia.org/resource/Public-key_cryptography> ;
     :definition "In cryptography, a key is a piece of information (a parameter) that determines the functional output of a cryptographic algorithm. For encryption algorithms, a key specifies the transformation of plaintext into ciphertext, and vice versa for decryption algorithms. Keys also specify transformations in other cryptographic algorithms, such as digital signature schemes and message authentication codes." .
+
+:CryptographicLibrary a owl:Class ;
+    rdfs:label "Cryptographic Library" ;
+    rdfs:subClassOf :SoftwareLibrary,
+        [ a owl:Restriction ;
+            owl:onProperty :implements ;
+            owl:someValuesFrom :CryptographicFunction ] ;
+    :definition "A software library designed to provide callable cryptographic operations to other software." .
+
+:CryptographicRandomValueGenerationFunction a owl:Class ;
+    rdfs:label "Cryptographic Random Value Generation Function" ;
+    rdfs:subClassOf :CryptographicFunction ;
+    :definition "A subroutine that generates random or pseudorandom values suitable for cryptographic use, including values intended as seed material." .
 
 :CustomArchiveFile a owl:Class ;
     rdfs:label "Custom Archive File" ;
@@ -14683,6 +14718,14 @@ A credential may be:
         :Reference-DecoyNetwork-BasedServiceForDeceivingAttackers-AmazonTechnologies,
         :Reference-SystemAndMethodForIdentifyingThePresenceOfMalwareUsingMini-trapsSetAtNetworkEndpoints_FidelisCybersecuritySolutionsInc .
 
+:DecryptionFunction a owl:Class ;
+    rdfs:label "Decryption Function" ;
+    rdfs:subClassOf :CryptographicFunction,
+        [ a owl:Restriction ;
+            owl:onProperty :uses ;
+            owl:someValuesFrom :CryptographicKey ] ;
+    :definition "A subroutine that recovers plaintext from ciphertext using a cryptographic algorithm and the appropriate key." .
+
 :DeepConvolutionalGAN a owl:Class,
         owl:NamedIndividual ;
     rdfs:label "Deep Convolutional GAN" ;
@@ -15962,6 +16005,14 @@ Email files may propagate through many storage systems across an organization's 
     :d3fend-id "D3-ET" ;
     :definition "Encrypted encapsulation of routable network traffic." ;
     :kb-reference :Reference-SecurityArchitectureForTheInternetProtocol .
+
+:EncryptionFunction a owl:Class ;
+    rdfs:label "Encryption Function" ;
+    rdfs:subClassOf :CryptographicFunction,
+        [ a owl:Restriction ;
+            owl:onProperty :uses ;
+            owl:someValuesFrom :CryptographicKey ] ;
+    :definition "A subroutine that transforms plaintext into ciphertext using a cryptographic algorithm and a key." .
 
 :Endpoint-basedWebServerAccessMediation a :Endpoint-basedWebServerAccessMediation,
         owl:Class,
@@ -25918,6 +25969,20 @@ Wikipedia. (n.d.). Principal component analysis. [Link](https://en.wikipedia.org
     :definition "A private key can be used to decrypt messages encrypted using the corresponding public key, or used to sign a message that can be authenticated with the corresponding public key." ;
     rdfs:seeAlso <http://dbpedia.org/resource/Public-key_cryptography> .
 
+:PrivateKeyComputationFunction a owl:Class ;
+    rdfs:label "Private Key Computation Function" ;
+    rdfs:subClassOf :CryptographicFunction,
+        [ a owl:Restriction ;
+            owl:onProperty :produces ;
+            owl:someValuesFrom :PrivateKey ] ;
+    rdfs:comment "Examples include deriving a child private key, adjusting a private scalar, and converting secret material into a private key for another algorithm." ;
+    :definition "A subroutine that computes an asymmetric private key from supplied keying material and any parameters required by the algorithm." .
+
+:PrivateKeyRetrievalFunction a owl:Class ;
+    rdfs:label "Private Key Retrieval Function" ;
+    rdfs:subClassOf :CryptographicFunction ;
+    :definition "A subroutine that provides access to an existing asymmetric private key by returning a key object or reference, or by copying private key material to an output." .
+
 :PrivilegedUserAccount a owl:Class ;
     rdfs:label "Privileged User Account" ;
     rdfs:subClassOf :UserAccount ;
@@ -26653,6 +26718,19 @@ Proxy-based Web Server Access Mediation involves controlling access to web serve
             owl:someValuesFrom :PrivateKey ] ;
     :definition "A public key can be disseminated widely as part of an asymmetric cryptography framework and be used to encrypt messages to send to the public key's owner or to authenticate signed messages from that sender." ;
     rdfs:seeAlso <http://dbpedia.org/resource/Public-key_cryptography> .
+
+:PublicKeyComputationFunction a owl:Class ;
+    rdfs:label "Public Key Computation Function" ;
+    rdfs:subClassOf :CryptographicFunction,
+        [ a owl:Restriction ;
+            owl:onProperty :produces ;
+            owl:someValuesFrom :PublicKey ] ;
+    :definition "A subroutine that computes an asymmetric public key from supplied keying material and any parameters required by the algorithm." .
+
+:PublicKeyRetrievalFunction a owl:Class ;
+    rdfs:label "Public Key Retrieval Function" ;
+    rdfs:subClassOf :CryptographicFunction ;
+    :definition "A subroutine that provides access to an existing asymmetric public key by returning a key object or reference, or by copying public key material to an output." .
 
 :PythonPackage a owl:Class ;
     rdfs:label "Python Package" ;
@@ -29840,6 +29918,14 @@ Day, O., & Khoshgoftaar, T.M. (2017). A survey on heterogeneous transfer learnin
     rdfs:subClassOf :CryptographicKey ;
     :definition "A symmetric key is a single key used for both encryption and decryption and used with a symmetric-key algorithm. Symmetric-key algorithms are algorithms for cryptography that use the same cryptographic keys for both encryption of plaintext and decryption of ciphertext. The keys may be identical or there may be a simple transformation to go between the two keys. The keys, in practice, represent a shared secret between two or more parties that can be used to maintain a private information link. This requirement that both parties have access to the secret key is one of the main drawbacks of symmetric key encryption, in comparison to public-key encryption (also known as asymmetric key encryption)." ;
     rdfs:seeAlso <http://dbpedia.org/resource/Symmetric-key_algorithm> .
+
+:SymmetricKeyGenerationFunction a owl:Class ;
+    rdfs:label "Symmetric Key Generation Function" ;
+    rdfs:subClassOf :CryptographicFunction,
+        [ a owl:Restriction ;
+            owl:onProperty :produces ;
+            owl:someValuesFrom :SymmetricKey ] ;
+    :definition "A subroutine that generates a secret key suitable for use with a specified symmetric cryptographic algorithm." .
 
 :System a owl:Class ;
     rdfs:label "System" ;
