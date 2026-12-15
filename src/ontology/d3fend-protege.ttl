@@ -40180,14 +40180,27 @@ When system firmware verification fails a set of predefined responses is typical
 
 :T1685.001 a owl:Class ;
     rdfs:label "Disable or Modify Windows Event Log" ;
-    rdfs:subClassOf :T1685 ;
+    rdfs:subClassOf :T1685,
+        [ a owl:Restriction ;
+            owl:onProperty :may-modify ;
+            owl:someValuesFrom :ApplicationConfiguration ],
+        [ a owl:Restriction ;
+            owl:onProperty :may-modify ;
+            owl:someValuesFrom :OperatingSystemConfigurationComponent ] ;
     :attack-id "T1685.001" ;
     :definition "Adversaries may disable or modify the Windows Event Log to limit data that can be leveraged for detections and audits. Windows Event Log records user and system activity such as login attempts and process creation.(Citation: EventLog_Core_Technologies) This data is used by security tools and analysts to generate detections." .
 
 :T1685.002 a owl:Class ;
     rdfs:label "Disable or Modify Cloud Log" ;
-    rdfs:subClassOf :T1685 ;
+    rdfs:subClassOf :T1685,
+        [ a owl:Restriction ;
+            owl:onProperty :disables ;
+            owl:someValuesFrom :CloudServiceSensor ],
+        [ a owl:Restriction ;
+            owl:onProperty :modifies ;
+            owl:someValuesFrom :CloudConfiguration ] ;
     :attack-id "T1685.002" ;
+    :comment "We have modelled the definition not the name; this technique modifies the cloud logging configuration but not tampering with the logs themselves." ;
     :definition "An adversary may disable or modify cloud logging capabilities and integrations to limit what data is collected on their activities and avoid detection. Cloud environments allow for collection and analysis of audit and application logs that provide insight into what activities a user does within the environment. If an adversary has sufficient permissions, they can disable or modify logging to avoid detection of their activities." .
 
 :T1685.003 a owl:Class ;
@@ -40198,7 +40211,10 @@ When system firmware verification fails a set of predefined responses is typical
 
 :T1685.004 a owl:Class ;
     rdfs:label "Disable or Modify Linux Audit System Log" ;
-    rdfs:subClassOf :T1685 ;
+    rdfs:subClassOf :T1685,
+        [ a owl:Restriction ;
+            owl:onProperty :disables ;
+            owl:someValuesFrom :KernelAPISensor ] ;
     :attack-id "T1685.004" ;
     :definition "Adversaries may disable or modify the Linux Audit system to hide malicious activity and avoid detection. Linux admins use the Linux Audit system to track security-relevant information on a system. The Linux Audit system operates at the kernel-level and maintains event logs on application and system activity such as process, network, file, and login events based on pre-configured rules." .
 
