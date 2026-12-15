@@ -23848,8 +23848,7 @@ Modbus: Report Slave ID""" ;
         [ a owl:Restriction ;
             owl:onProperty :modifies ;
             owl:someValuesFrom :OTControlProgram ] ;
-    rdfs:comment """GE-SRTP: PROGRAM STORE (UPLOAD FROM PLC)
-GE-SRTP: PROGRAM LOAD (DOWNLOAD TO PLC)""" ;
+    rdfs:comment "GE-SRTP: PROGRAM LOAD (DOWNLOAD TO PLC)" ;
     :definition "Commands a remote device to download a control program." ;
     rdfs:seeAlso <https://attack.mitre.org/techniques/T0843/>,
         <https://icscsi.org/library/Documents/ICS_Protocols/Control%20Microsystems%20-%20DNP3%20User%20and%20Reference%20Manual.pdf>,
@@ -24627,6 +24626,31 @@ GE-SRTP: RETURN PLC TIME/DATE""" ;
             owl:onProperty :has-participant ;
             owl:someValuesFrom :OTTransportConfigurationCommand ] ;
     :definition "Configure transport settings for a communication channel." .
+
+:OTUploadControlProgramCommand a owl:Class ;
+    rdfs:label "OT Upload Control Program Command" ;
+    rdfs:subClassOf :OTReadDeviceConfigurationCommand,
+        [ a owl:Restriction ;
+            owl:onProperty :reads ;
+            owl:someValuesFrom :OTControlProgram ] ;
+    rdfs:comment "GE-SRTP: PROGRAM STORE (UPLOAD FROM PLC)" ;
+    :definition "Commands a remote device to upload its control program to the requesting device." ;
+    rdfs:seeAlso <https://attack.mitre.org/techniques/T0845/>,
+        <https://icscsi.org/library/Documents/ICS_Protocols/Control%20Microsystems%20-%20DNP3%20User%20and%20Reference%20Manual.pdf>,
+        <https://modbus.org/docs/Modbus_Application_Protocol_V1_1b3.pdf>,
+        <https://nvlpubs.nist.gov/nistpubs/TechnicalNotes/NIST.TN.2023.pdf> ;
+    :synonym "OT Program Upload" .
+
+:OTUploadControlProgramCommandEvent a owl:Class ;
+    rdfs:label "OT Upload Control Program Command Event" ;
+    rdfs:subClassOf :OTReadDeviceConfigurationCommandEvent,
+        [ a owl:Restriction ;
+            owl:onProperty :has-participant ;
+            owl:someValuesFrom :OTControlProgram ],
+        [ a owl:Restriction ;
+            owl:onProperty :has-participant ;
+            owl:someValuesFrom :OTUploadControlProgramCommand ] ;
+    :definition "Commands a remote device to upload its control program to the requesting device." .
 
 :OTVariableAccessRestriction a owl:Class,
         owl:NamedIndividual ;
@@ -30700,7 +30724,7 @@ When system firmware verification fails a set of predefined responses is typical
     rdfs:subClassOf :ATTACKICSCollectionTechnique,
         [ a owl:Restriction ;
             owl:onProperty :produces ;
-            owl:someValuesFrom :OTReadDeviceConfigurationCommand ],
+            owl:someValuesFrom :OTUploadControlProgramCommand ],
         [ a owl:Restriction ;
             owl:onProperty :reads ;
             owl:someValuesFrom :OTControlProgram ] ;
