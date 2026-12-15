@@ -49,8 +49,15 @@ jobs:
       run:  docker compose run --rm d3fend-ontology make test-jena
     - name: Test Reasoner
       run:  docker compose run --rm d3fend-ontology make test-reasoner
+    - name: Test RDF/XML Prefixes
+      run:  docker compose run --rm d3fend-ontology make test-prefixes
     - name: Generate Reports
       run:  docker compose run --rm d3fend-ontology make reports report-summary
+    - name: Generate dashboard
+      run: |
+        docker compose run --rm d3fend-ontology make dashboard
+        test -s dist/dashboard/index.html
+        test -s dist/dashboard/dashboard-report.json
     - name: Upload d3fend.ttl
       if: always()
       uses: actions/upload-artifact@v4
