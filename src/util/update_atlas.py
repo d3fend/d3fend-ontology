@@ -1,12 +1,22 @@
 from stix2 import MemoryStore, Filter
 from rdflib import URIRef, Literal, RDF, RDFS, Namespace, BNode, SKOS
 from build import get_graph, _xmlns as _XMLNS
+import re
 import string
 import sys
 
 owl = Namespace("http://www.w3.org/2002/07/owl#")
 rdfs = Namespace("http://www.w3.org/2000/01/rdf-schema#")
 d3fend = Namespace("http://d3fend.mitre.org/ontologies/d3fend.owl#")
+
+
+# ATLAS descriptions carry Markdown links, mostly relative ([text](/techniques/...)).
+# D3FEND definitions are plain text, so keep the link text and drop the target.
+MD_LINK = re.compile(r"\[([^\]]+)\]\(\s*([^)\s]+)\s*\)")
+
+
+def plain_text(s):
+    return MD_LINK.sub(r"\1", s).strip()
 
 
 def _print(*args):
@@ -209,7 +219,7 @@ def add_deprecated(graph, tech):
             # Add a triple indicating deprecation
             graph.add((atlas_uri, owl.deprecated, Literal(True)))
             graph.add(
-                (atlas_uri, rdfs.comment, Literal(tech["description"].split("\n")[0]))
+                (atlas_uri, rdfs.comment, Literal(plain_text(tech["description"].split("\n")[0])))
             )
     return new
 
@@ -356,7 +366,7 @@ def add_to_ttl(tech, graph):
             (
                 atlas_uri,
                 rdfs.comment,
-                Literal(tech["data"]["description"].strip()),
+                Literal(plain_text(tech["data"]["description"])),
             )
         )
         key = "missing_deprecated"
@@ -419,7 +429,7 @@ def update_definition(graph, tech):
     if (None, None, Literal(atlas_id)) in graph:
 
         def_property = graph.value(atlas_uri, d3fend["definition"])
-        incoming_def = tech["description"].strip()
+        incoming_def = plain_text(tech["description"])
 
         # Add definition if missing; update if it differs
         if def_property is None:
@@ -595,12 +605,12 @@ def update_and_add(graph, data, thesrc, atlas_version):
             graph.set((tactic_uri, SKOS.prefLabel, Literal(tactic["name"])))
         if (tactic_uri, None, None) in graph and str(
             graph.value(tactic_uri, d3fend["definition"])
-        ).strip() != tactic["description"].strip():
+        ).strip() != plain_text(tactic["description"]):
             graph.set(
                 (
                     tactic_uri,
                     d3fend["definition"],
-                    Literal(tactic["description"].strip()),
+                    Literal(plain_text(tactic["description"])),
                 )
             )
         if (tactic_uri, None, None) not in graph:
@@ -615,7 +625,7 @@ def update_and_add(graph, data, thesrc, atlas_version):
                 (
                     tactic_uri,
                     d3fend["definition"],
-                    Literal(tactic["description"].strip()),
+                    Literal(plain_text(tactic["description"])),
                 )
             )
             graph.add((tactic_uri, d3fend["attack-id"], Literal(atlas_id)))
@@ -715,6 +725,24 @@ def update_and_add(graph, data, thesrc, atlas_version):
     return counters
 
 
+# Applies plain_text to every ATLAS definition already in the graph,
+# including techniques no longer in the STIX bundle, whose definitions
+# update_definition can't refresh.
+def plain_text_atlas_definitions(graph):
+    changed = 0
+    for atlas_uri, atlas_id in list(graph.subject_objects(d3fend["attack-id"])):
+        if not str(atlas_id).startswith("AML."):
+            continue
+        for prop in (d3fend["definition"], rdfs.comment):
+            for value in list(graph.objects(atlas_uri, prop)):
+                cleaned = plain_text(str(value))
+                if cleaned != str(value).strip():
+                    graph.remove((atlas_uri, prop, value))
+                    graph.add((atlas_uri, prop, Literal(cleaned)))
+                    changed += 1
+    return changed
+
+
 def main(do_counters=True, ATLAS_VERSION="4.6.0"):
 
     src = MemoryStore()
@@ -727,6 +755,7 @@ def main(do_counters=True, ATLAS_VERSION="4.6.0"):
     counters = update_and_add(
         d3fend_graph, data, src, ATLAS_VERSION
     )  # add new techniques and modify current ones
+    plain_text_changed = plain_text_atlas_definitions(d3fend_graph)
 
     d3fend_graph.serialize(
         destination="src/ontology/d3fend-protege.updates.ttl", format="turtle"
@@ -758,6 +787,10 @@ def main(do_counters=True, ATLAS_VERSION="4.6.0"):
         _print(
             "ATLAS ids in graph no longer in stix document, now deprecated:",
             counters["removed_deprecated"],
+        )
+        _print(
+            "ATLAS definitions with Markdown links made plain text:",
+            plain_text_changed,
         )
 
 
