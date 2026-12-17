@@ -38,12 +38,12 @@ NIST_MAPPING_SOURCE ?= extensions/nist/sp800-53r5-control-catalog-d3fend-mapping
 NIST_MAPPING_SHEET ?= SP 800-53 Revision 5--d3fend
 NIST_MAPPING_OUTPUT ?= build/sp800-53r5-control-to-d3fend-mapping.ttl
 NIST_CATALOG_IRI ?= NIST_SP_800-53_R$(NIST_VERSION)
-CCI_SOURCE_VERSION ?= 2025-01-23
+CCI_SOURCE_VERSION ?= 2026-12-14
 CCI_MAPPING_VERSION ?= 2022-04-05
 CCI_SOURCE_DIR ?= data/cci
 CCI_SOURCE_ARCHIVE ?= $(CCI_SOURCE_DIR)/U_CCI_List.zip
 CCI_SOURCE ?= $(CCI_SOURCE_DIR)/U_CCI_List.xml
-CCI_SOURCE_URL ?= https://dl.dod.cyber.mil/wp-content/uploads/stigs/zip/U_CCI_List.zip
+CCI_SOURCE_URL ?= https://dl.dod.cyber.mil/wp-content/uploads/stigs/zip/CCI_List.zip
 CCI_ITEM_URL ?= $(CCI_SOURCE_URL)
 CCI_MAPPING_SOURCE ?= extensions/cci/CCI_Mapping.xlsx
 CCI_MAPPING_SHEET ?= U_CCI_List
@@ -265,7 +265,7 @@ download-nist:
 download-cci:
 	mkdir -p $(CCI_SOURCE_DIR)
 	echo "Version: $(CCI_SOURCE_VERSION)"
-	curl -L $(CCI_SOURCE_URL) -o $(CCI_SOURCE_ARCHIVE)
+	curl --fail --location --retry 3 "$(CCI_SOURCE_URL)" --output "$(CCI_SOURCE_ARCHIVE)"
 	unzip -o $(CCI_SOURCE_ARCHIVE) U_CCI_List.xml -d $(CCI_SOURCE_DIR)
 	$(END)
 
