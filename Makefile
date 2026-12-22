@@ -2,8 +2,8 @@ MAKEFLAGS += --silent
 
 SHELL=/bin/bash
 
-D3FEND_VERSION ?=1.6.0
-D3FEND_RELEASE_DATE ?="2026-08-31T00:12:00.000Z"
+D3FEND_VERSION ?=1.7.0
+D3FEND_RELEASE_DATE ?="2026-12-21T00:12:00.000Z"
 
 ATTACK_VERSION ?= 20.0
 ATTACK_DATA_BASE_URL ?= https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master

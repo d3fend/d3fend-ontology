@@ -1,5 +1,17 @@
 # D3FEND Ontology Change Log
 
+## Version - 1.7.0 - 2026-12-21
+
+ - Update MITRE ATT&CK Enterprise, ICS, and Mobile to v20.0 and restore T1453 and T1476 to active status. (#707, #708)
+ - Expand ATT&CK artifact mappings for 11 techniques and 10 sub-techniques, including outbound DNS lookup traffic for T1572 and T1048.003. (#667-#670, #672, #674-#681, #752, #753)
+ - Add artifact mappings for MITRE ATLAS techniques AML.T0021 (Establish Accounts) and AML.T0037 (Data from Local System). (#617, #618)
+ - Align account management, access control, device, and network mappings with OCSF v1.10. (#741)
+ - Update CWE to v5.0 and preserve curated relationships when refreshing weakness names and definitions. (#738)
+ - Resolve duplicate D3A identifiers, assign D3-PRH to Particle Radiation Hardening, and correct the CAPEC-663 identifier and knowledge base links. (#738)
+ - Map Pointer Validation to Pointer, classify Display Server as System Software, and remove the Platform Hardening type from Executable Allowlisting. (#770, #728, #729, #704)
+ - Define Python Script File and the memory and exec system calls, and correct the Outbound Internet Mail Traffic definition. (#772, #766)
+ - Fix the report of offensive techniques without artifact mappings, preserve the d3f prefix in RDF/XML builds, and improve CCI downloads and dashboard publishing. (#649, #658, #774, #642)
+
 ## Version - 1.6.0 - 2026-08-31
 
  - Update SPARTA to v4.0 with new and deprecated techniques, cleaned definitions, and refined D3FEND mappings. (#639, #621)
