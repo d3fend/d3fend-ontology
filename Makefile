@@ -2,10 +2,10 @@ MAKEFLAGS += --silent
 
 SHELL=/bin/bash
 
-D3FEND_VERSION ?=1.6.0
-D3FEND_RELEASE_DATE ?="2026-08-31T00:12:00.000Z"
+D3FEND_VERSION ?=1.7.0
+D3FEND_RELEASE_DATE ?="2026-12-21T00:12:00.000Z"
 
-ATTACK_VERSION ?= 19.0
+ATTACK_VERSION ?= 20.0
 ATTACK_DATA_BASE_URL ?= https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master
 ATTACK_ENTERPRISE_URL ?= $(ATTACK_DATA_BASE_URL)/enterprise-attack/enterprise-attack-$(ATTACK_VERSION).json
 ATTACK_MOBILE_URL ?= $(ATTACK_DATA_BASE_URL)/mobile-attack/mobile-attack-$(ATTACK_VERSION).json
@@ -38,12 +38,12 @@ NIST_MAPPING_SOURCE ?= extensions/nist/sp800-53r5-control-catalog-d3fend-mapping
 NIST_MAPPING_SHEET ?= SP 800-53 Revision 5--d3fend
 NIST_MAPPING_OUTPUT ?= build/sp800-53r5-control-to-d3fend-mapping.ttl
 NIST_CATALOG_IRI ?= NIST_SP_800-53_R$(NIST_VERSION)
-CCI_SOURCE_VERSION ?= 2025-01-23
+CCI_SOURCE_VERSION ?= 2026-12-14
 CCI_MAPPING_VERSION ?= 2022-04-05
 CCI_SOURCE_DIR ?= data/cci
 CCI_SOURCE_ARCHIVE ?= $(CCI_SOURCE_DIR)/U_CCI_List.zip
 CCI_SOURCE ?= $(CCI_SOURCE_DIR)/U_CCI_List.xml
-CCI_SOURCE_URL ?= https://dl.dod.cyber.mil/wp-content/uploads/stigs/zip/U_CCI_List.zip
+CCI_SOURCE_URL ?= https://dl.dod.cyber.mil/wp-content/uploads/stigs/zip/CCI_List.zip
 CCI_ITEM_URL ?= $(CCI_SOURCE_URL)
 CCI_MAPPING_SOURCE ?= extensions/cci/CCI_Mapping.xlsx
 CCI_MAPPING_SHEET ?= U_CCI_List
@@ -265,7 +265,7 @@ download-nist:
 download-cci:
 	mkdir -p $(CCI_SOURCE_DIR)
 	echo "Version: $(CCI_SOURCE_VERSION)"
-	curl -L $(CCI_SOURCE_URL) -o $(CCI_SOURCE_ARCHIVE)
+	curl --fail --location --retry 3 "$(CCI_SOURCE_URL)" --output "$(CCI_SOURCE_ARCHIVE)"
 	unzip -o $(CCI_SOURCE_ARCHIVE) U_CCI_List.xml -d $(CCI_SOURCE_DIR)
 	$(END)
 
@@ -363,6 +363,7 @@ build/d3fend-prefixes.json: builddir | robot ## create d3fend-specific prefix fi
 
 build/d3fend-with-header.owl:	src/ontology/d3fend-protege.ttl | robot
 	./bin/robot annotate --input src/ontology/d3fend-protege.ttl \
+		--add-prefix "d3f: http://d3fend.mitre.org/ontologies/d3fend.owl#" \
 		--version-iri "http://d3fend.mitre.org/ontologies/d3fend/${D3FEND_VERSION}/d3fend.owl" \
 		--typed-annotation "http://d3fend.mitre.org/ontologies/d3fend.owl#release-date" ${D3FEND_RELEASE_DATE} xsd:dateTime \
 		--annotation owl:versionInfo ${D3FEND_VERSION} \
@@ -454,6 +455,7 @@ build/d3fend.csv: build/d3fend-public.owl ## make D3FEND csv, not part of build 
 
 build/d3fend-architecture.owl:	build/d3fend-full.owl
 	./bin/robot extract --method MIREOT \
+		--add-prefix "d3f: http://d3fend.mitre.org/ontologies/d3fend.owl#" \
 		--input build/d3fend-full.owl \
 		--branch-from-term "http://d3fend.mitre.org/ontologies/d3fend.owl#NetworkNode" \
 		--branch-from-term "http://d3fend.mitre.org/ontologies/d3fend.owl#Application" \
@@ -461,11 +463,19 @@ build/d3fend-architecture.owl:	build/d3fend-full.owl
 	$(END)
 
 build/d3fend-public-mapped.owl: build/d3fend-public.owl
-	./bin/robot merge --include-annotations true --input src/ontology/mappings/d3fend-ontology-mappings.ttl --input build/d3fend-public.owl --output build/d3fend-public-mapped.owl
+	./bin/robot merge --include-annotations true \
+		--add-prefix "d3f: http://d3fend.mitre.org/ontologies/d3fend.owl#" \
+		--input src/ontology/mappings/d3fend-ontology-mappings.ttl \
+		--input build/d3fend-public.owl \
+		--output build/d3fend-public-mapped.owl
 	$(END)
 
 build/d3fend-public-cco.owl: build/d3fend-public.owl
-	./bin/robot merge --include-annotations true --input src/ontology/mappings/d3fend-cco.ttl --input build/d3fend-public.owl --output build/d3fend-public-cco.owl
+	./bin/robot merge --include-annotations true \
+		--add-prefix "d3f: http://d3fend.mitre.org/ontologies/d3fend.owl#" \
+		--input src/ontology/mappings/d3fend-cco.ttl \
+		--input build/d3fend-public.owl \
+		--output build/d3fend-public-cco.owl
 	$(END)
 
 build/d3fend-public.ttl: build/d3fend-public.owl
@@ -497,7 +507,10 @@ build/extensions: build/d3fend-public.ttl build/cci-to-d3fend-mapping.ttl build/
 	cat build/sp800-53r5-control-to-d3fend-mapping.ttl >> build/d3fend-public-with-controls.ttl
 	cat build/cci-to-d3fend-mapping.ttl >> build/d3fend-public-with-controls.ttl
 	pipenv run ttlfmt build/d3fend-public-with-controls.ttl
-	./bin/robot convert --input build/d3fend-public-with-controls.ttl --output build/d3fend-public-with-controls.owl
+	./bin/robot convert \
+		--add-prefix "d3f: http://d3fend.mitre.org/ontologies/d3fend.owl#" \
+		--input build/d3fend-public-with-controls.ttl \
+		--output build/d3fend-public-with-controls.owl
 	./bin/robot convert --input build/d3fend-public-with-controls.owl --output build/d3fend-public-with-controls.ttl
 	$(END)
 
@@ -615,7 +628,26 @@ test-jena: reportsdir ## Used to check d3fend-full.owl as parseable and useable 
 test-reasoner:
 	./bin/robot reason --reasoner ELK --input build/d3fend-public-with-controls.ttl -D reports/test-reasoner-results.ttl
 
-test:	robot test-load-owl test-load-ttl test-load-json test-load-full test-jena test-reasoner ## Checks all ontology build files as parseable and DL-compatible.
+D3FEND_RDFXML_TARGETS = build/d3fend-with-header.owl \
+	build/d3fend-with-links.owl \
+	build/d3fend-trimmed-literals.owl \
+	build/d3fend-full.owl \
+	build/d3fend-public-no-draft-kb-entries.owl \
+	build/d3fend-public-no-private-annotations.owl \
+	build/d3fend-public.owl \
+	build/d3fend-architecture.owl \
+	build/d3fend-public-mapped.owl \
+	build/d3fend-public-cco.owl
+
+D3FEND_RDFXML_FILES = $(D3FEND_RDFXML_TARGETS) build/d3fend-public-with-controls.owl
+
+test-prefixes: $(D3FEND_RDFXML_TARGETS) build/extensions
+	@for file in $(D3FEND_RDFXML_FILES); do \
+		grep -q 'xmlns:d3f="http://d3fend.mitre.org/ontologies/d3fend.owl#"' "$$file" || { echo "Missing xmlns:d3f in $$file"; exit 1; }; \
+		! grep -q 'xmlns:d3fend=' "$$file" || { echo "Unexpected xmlns:d3fend in $$file"; exit 1; }; \
+	done
+
+test:	robot test-load-owl test-load-ttl test-load-json test-load-full test-jena test-reasoner test-prefixes ## Checks all ontology build files as parseable and DL-compatible.
 	$(END)
 
 dist: distdir

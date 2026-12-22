@@ -2,41 +2,48 @@ name: Dashboard
 
 on:
   push:
-    branches: [ develop ]
+    branches: [develop]
   workflow_dispatch:
-
-permissions:
-  contents: write
 
 concurrency:
   group: dashboard
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-    - name: Build ontology image
-      run: docker compose build --pull --force-rm d3fend-ontology
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
 
-    - name: Generate dashboard
-      run: docker compose run --rm d3fend-ontology make dashboard
+      - name: Build ontology image
+        run: docker compose build --pull --force-rm d3fend-ontology
 
-    - name: Publish gh-pages branch
-      run: |
-        set -euo pipefail
-        mkdir -p dist/dashboard
-        cd dist/dashboard
-        touch .nojekyll
-        git init
-        git config user.name "github-actions[bot]"
-        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-        git add .
-        git commit -m "Publish dashboard"
-        git branch -M gh-pages
-        git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-        git push --force origin gh-pages
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Generate dashboard
+        run: docker compose run --rm d3fend-ontology make dashboard
+
+      - name: Upload dashboard artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/dashboard
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
