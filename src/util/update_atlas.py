@@ -1,12 +1,22 @@
 from stix2 import MemoryStore, Filter
 from rdflib import URIRef, Literal, RDF, RDFS, Namespace, BNode, SKOS
 from build import get_graph, _xmlns as _XMLNS
+import re
 import string
 import sys
 
 owl = Namespace("http://www.w3.org/2002/07/owl#")
 rdfs = Namespace("http://www.w3.org/2000/01/rdf-schema#")
 d3fend = Namespace("http://d3fend.mitre.org/ontologies/d3fend.owl#")
+
+
+# ATLAS descriptions carry Markdown links, mostly relative ([text](/techniques/...)).
+# D3FEND definitions are plain text, so keep the link text and drop the target.
+MD_LINK = re.compile(r"\[([^\]]+)\]\(\s*([^)\s]+)\s*\)")
+
+
+def plain_text(s):
+    return MD_LINK.sub(r"\1", s).strip()
 
 
 def _print(*args):
@@ -49,7 +59,7 @@ def get_stix_data(thesrc, graph):
         label_change = False
 
         if current_label is not None:
-            label_change = current_label.strip() != tech["name"]
+            label_change = current_label.strip() != tech["name"] + " - ATLAS"
 
         revoked_by_id = ""
         if revoked:
@@ -209,7 +219,7 @@ def add_deprecated(graph, tech):
             # Add a triple indicating deprecation
             graph.add((atlas_uri, owl.deprecated, Literal(True)))
             graph.add(
-                (atlas_uri, rdfs.comment, Literal(tech["description"].split("\n")[0]))
+                (atlas_uri, rdfs.comment, Literal(plain_text(tech["description"].split("\n")[0])))
             )
     return new
 
@@ -356,7 +366,7 @@ def add_to_ttl(tech, graph):
             (
                 atlas_uri,
                 rdfs.comment,
-                Literal(tech["data"]["description"].strip()),
+                Literal(plain_text(tech["data"]["description"])),
             )
         )
         key = "missing_deprecated"
@@ -419,7 +429,7 @@ def update_definition(graph, tech):
     if (None, None, Literal(atlas_id)) in graph:
 
         def_property = graph.value(atlas_uri, d3fend["definition"])
-        incoming_def = tech["description"].strip()
+        incoming_def = plain_text(tech["description"])
 
         # Add definition if missing; update if it differs
         if def_property is None:
@@ -444,7 +454,95 @@ def update_definition(graph, tech):
     return new
 
 
-def update_and_add(graph, data, thesrc):
+# Re-syncs tactic superclasses of an existing technique with the STIX
+# kill_chain_phases, mirroring ensure_superclasses in update_attack.py
+def ensure_superclasses(graph, tech):
+    atlas_uri = URIRef(_XMLNS + tech["id"])
+    if tech["data"].get("x_mitre_is_subtechnique", False):
+        desired = {d3fend[tech["superclasses"]]}
+    else:
+        desired = {d3fend[s] for s in tech["superclasses"]}
+    for target in desired:
+        graph.add((atlas_uri, RDFS.subClassOf, target))
+    for obj in list(graph.objects(atlas_uri, RDFS.subClassOf)):
+        name = str(obj).split("#")[-1]
+        if (
+            isinstance(obj, URIRef)
+            and name.startswith("ATLAS")
+            and name.endswith("Technique")
+            and name != "ATLASTechnique"
+            and obj not in desired
+        ):
+            graph.remove((atlas_uri, RDFS.subClassOf, obj))
+
+
+# Marks ATLAS techniques that the STIX bundle no longer contains as
+# owl:deprecated. ATLAS drops moved or removed techniques from the bundle
+# without revoked/x_mitre_deprecated markers or revoked-by relationships
+# (mitre-atlas/atlas-data#33), so absence is the only signal.
+def deprecate_removed(graph, data, atlas_version):
+    present = {tech["id"] for tech in data}
+    new = 0
+    for atlas_uri, atlas_id in list(graph.subject_objects(d3fend["attack-id"])):
+        atlas_id = str(atlas_id)
+        if (
+            not atlas_id.startswith("AML.T")
+            or atlas_id.startswith("AML.TA")
+            or atlas_id in present
+            or graph.value(atlas_uri, owl.deprecated) is not None
+        ):
+            continue
+        graph.add((atlas_uri, owl.deprecated, Literal(True)))
+        graph.add(
+            (
+                atlas_uri,
+                rdfs.comment,
+                Literal(
+                    "This technique is no longer in the ATLAS STIX data "
+                    f"as of v{atlas_version}."
+                ),
+            )
+        )
+        new += 1
+    return new
+
+
+# Returns the name of the per-tactic technique class, e.g.
+# "AI Attack Adaptation" -> ATLASAIAttackAdaptationTechnique
+def tactic_technique_class(tactic_name):
+    tech_name = str("ATLAS" + string.capwords(tactic_name) + " Technique").replace(
+        " ", ""
+    )
+    return URIRef(_XMLNS + tech_name.replace("ATLASAi", "ATLASAI"))
+
+
+# Folds any stale per-tactic technique class (one whose enables restriction
+# targets tactic_uri but whose name no longer matches the tactic's current
+# name, e.g. after a tactic rename) into the current class, so only one
+# class per tactic remains.
+def fold_stale_tactic_technique(graph, tactic_uri, current_uri):
+    for restriction in list(graph.subjects(owl.someValuesFrom, tactic_uri)):
+        if (restriction, owl.onProperty, d3fend["enables"]) not in graph:
+            continue
+        for stale in list(graph.subjects(RDFS.subClassOf, restriction)):
+            name = str(stale).split("#")[-1]
+            if (
+                stale == current_uri
+                or not name.startswith("ATLAS")
+                or not name.endswith("Technique")
+            ):
+                continue
+            for s, p in list(graph.subject_predicates(stale)):
+                graph.remove((s, p, stale))
+                graph.add((s, p, current_uri))
+            for p, o in list(graph.predicate_objects(stale)):
+                graph.remove((stale, p, o))
+                if isinstance(o, BNode):
+                    graph.remove((o, None, None))
+            _print("Removed stale tactic technique class:", name)
+
+
+def update_and_add(graph, data, thesrc, atlas_version):
     # If tech is missing, add it to d3fend-protege.atlas.ttl
     # Else, handle if technique has recently become deprecated, revoked, or has an updated label
 
@@ -456,6 +554,7 @@ def update_and_add(graph, data, thesrc):
         "recently_deprecated": 0,
         "recently_revoked": 0,
         "label_change": 0,
+        "removed_deprecated": 0,
     }
 
     for tech in data:
@@ -464,6 +563,7 @@ def update_and_add(graph, data, thesrc):
             counters["missing"] += 1
             counters[key] += 1
         else:
+            ensure_superclasses(graph, tech)
             if tech["deprecated"]:
                 new = add_deprecated(graph, tech)
                 counters["recently_deprecated"] += new
@@ -476,9 +576,11 @@ def update_and_add(graph, data, thesrc):
                 if current_label is not None:
                     graph.remove((atlas_uri, RDFS.label, current_label))
                 graph.add((atlas_uri, RDFS.label, Literal(tech["label"] + " - ATLAS")))
-                graph.add((atlas_uri, SKOS.prefLabel, Literal(tech["label"])))
+                graph.set((atlas_uri, SKOS.prefLabel, Literal(tech["label"])))
                 counters["label_change"] += 1
         update_definition(graph, tech)
+
+    counters["removed_deprecated"] = deprecate_removed(graph, data, atlas_version)
 
     # Add tactics to graph
     for tactic in thesrc.query(
@@ -496,6 +598,21 @@ def update_and_add(graph, data, thesrc):
             None,
         )
         tactic_uri = URIRef(_XMLNS + atlas_id)
+        if (tactic_uri, None, None) in graph and graph.value(
+            tactic_uri, SKOS.prefLabel
+        ) != Literal(tactic["name"]):
+            graph.set((tactic_uri, RDFS.label, Literal(tactic["name"] + " - ATLAS")))
+            graph.set((tactic_uri, SKOS.prefLabel, Literal(tactic["name"])))
+        if (tactic_uri, None, None) in graph and str(
+            graph.value(tactic_uri, d3fend["definition"])
+        ).strip() != plain_text(tactic["description"]):
+            graph.set(
+                (
+                    tactic_uri,
+                    d3fend["definition"],
+                    Literal(plain_text(tactic["description"])),
+                )
+            )
         if (tactic_uri, None, None) not in graph:
             graph.add((tactic_uri, RDF.type, owl.Class))
             graph.add((tactic_uri, RDF.type, owl.NamedIndividual))
@@ -508,7 +625,7 @@ def update_and_add(graph, data, thesrc):
                 (
                     tactic_uri,
                     d3fend["definition"],
-                    Literal(tactic["description"].strip()),
+                    Literal(plain_text(tactic["description"])),
                 )
             )
             graph.add((tactic_uri, d3fend["attack-id"], Literal(atlas_id)))
@@ -519,10 +636,7 @@ def update_and_add(graph, data, thesrc):
                     URIRef("https://atlas.mitre.org/tactics/" + atlas_id),
                 )
             )
-        tech_name = str(
-            "ATLAS" + string.capwords(tactic["name"]) + " Technique"
-        ).replace(" ", "")
-        tactic_technique_uri = URIRef(_XMLNS + tech_name.replace("ATLASAi", "ATLASAI"))
+        tactic_technique_uri = tactic_technique_class(tactic["name"])
         if (tactic_technique_uri, None, None) not in graph:
             graph.add((tactic_technique_uri, RDF.type, owl.Class))
             graph.add(
@@ -545,6 +659,7 @@ def update_and_add(graph, data, thesrc):
             graph.add((enables, owl.onProperty, d3fend["enables"]))
             graph.add((enables, owl.someValuesFrom, d3fend[atlas_id]))
             graph.add((tactic_technique_uri, RDFS.subClassOf, enables))
+        fold_stale_tactic_technique(graph, tactic_uri, tactic_technique_uri)
 
     # Add mitigations to graph
     # for mitigation in thesrc.query(
@@ -610,6 +725,24 @@ def update_and_add(graph, data, thesrc):
     return counters
 
 
+# Applies plain_text to every ATLAS definition already in the graph,
+# including techniques no longer in the STIX bundle, whose definitions
+# update_definition can't refresh.
+def plain_text_atlas_definitions(graph):
+    changed = 0
+    for atlas_uri, atlas_id in list(graph.subject_objects(d3fend["attack-id"])):
+        if not str(atlas_id).startswith("AML."):
+            continue
+        for prop in (d3fend["definition"], rdfs.comment):
+            for value in list(graph.objects(atlas_uri, prop)):
+                cleaned = plain_text(str(value))
+                if cleaned != str(value).strip():
+                    graph.remove((atlas_uri, prop, value))
+                    graph.add((atlas_uri, prop, Literal(cleaned)))
+                    changed += 1
+    return changed
+
+
 def main(do_counters=True, ATLAS_VERSION="4.6.0"):
 
     src = MemoryStore()
@@ -620,8 +753,9 @@ def main(do_counters=True, ATLAS_VERSION="4.6.0"):
 
     data = get_stix_data(src, d3fend_graph)  # parse stix data
     counters = update_and_add(
-        d3fend_graph, data, src
+        d3fend_graph, data, src, ATLAS_VERSION
     )  # add new techniques and modify current ones
+    plain_text_changed = plain_text_atlas_definitions(d3fend_graph)
 
     d3fend_graph.serialize(
         destination="src/ontology/d3fend-protege.updates.ttl", format="turtle"
@@ -649,6 +783,14 @@ def main(do_counters=True, ATLAS_VERSION="4.6.0"):
         _print(
             "Valid ATLAS ids in graph that needed label change in graph:",
             counters["label_change"],
+        )
+        _print(
+            "ATLAS ids in graph no longer in stix document, now deprecated:",
+            counters["removed_deprecated"],
+        )
+        _print(
+            "ATLAS definitions with Markdown links made plain text:",
+            plain_text_changed,
         )
 
 
